@@ -22,7 +22,8 @@ frequently holding you back, adding AI to that system is just going to make
 those friction points more painful. You'll get some benefit, but not the
 complete transformation that the first team does.
 
-If you're in the latter camp the answer isn't better AI tooling. The answer is
+If you're in the latter camp the answer isn't necessarily better AI tooling.
+The answer could be
 pointing your AI use at improving your engineering maturity.
 It's not trivial to do, and
 it's one of the areas I'm still trying to get lined up with my current team.
