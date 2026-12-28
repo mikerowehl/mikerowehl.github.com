@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Fail the commit if the local Ruby differs from the one GitHub Actions will use.
+#
+# ruby/setup-ruby resolves .ruby-version (e.g. "3.4") to the newest match in a
+# version list bundled with the action, so read that list at the ref the workflow
+# pins. Enable in a fresh clone with: git config core.hooksPath .githooks
+set -uo pipefail
+
+workflow=.github/workflows/jekyll.yml
+
+skip() { echo "pre-commit: WARNING: $1; skipping Ruby version check" >&2; exit 0; }
+fail() { echo "pre-commit: $1" >&2; exit 1; }
+
+# Read the staged copies, since those are what will be committed.
+wanted=$(git show :.ruby-version | tr -d '[:space:]')
+ref=$(git show ":$workflow" | sed -nE 's/^[^#]*ruby\/setup-ruby@([^[:space:]#]+).*/\1/p' | head -n1)
+[[ -n $wanted ]] || fail "could not read .ruby-version"
+[[ -n $ref ]] || fail "could not find ruby/setup-ruby in $workflow"
+
+# A full commit SHA never changes, so its list only needs downloading once.
+cache="$(git rev-parse --git-common-dir)/setup-ruby-versions-$ref.json"
+if [[ $ref =~ ^[0-9a-f]{40}$ && -s $cache ]]; then
+  versions=$(<"$cache")
+else
+  versions=$(curl -fsSL --max-time 10 \
+    "https://raw.githubusercontent.com/ruby/setup-ruby/$ref/ruby-builder-versions.json") \
+    || skip "could not download the setup-ruby version list"
+  if [[ $ref =~ ^[0-9a-f]{40}$ ]]; then printf '%s\n' "$versions" > "$cache"; fi
+fi
+
+ci=$(grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' <<<"$versions" | tr -d '"' \
+  | awk -v w="$wanted" '$0 == w || index($0, w ".") == 1' | sort -V | tail -n1)
+[[ -n $ci ]] || fail "setup-ruby has no Ruby matching '$wanted'"
+
+have=$(ruby -e 'print RUBY_VERSION' 2>/dev/null) || have="none (ruby did not run)"
+[[ $have == "$ci" ]] && exit 0
+
+cat >&2 <<MSG
+pre-commit: Ruby version mismatch
+  local:          $have
+  GitHub Actions: $ci
+
+To update:
+  git -C ~/.rbenv/plugins/ruby-build pull
+  rbenv install --skip-existing $ci
+  ln -sfn ~/.rbenv/versions/$ci ~/.rbenv/versions/$wanted
+  bundle install
+
+To commit anyway: git commit --no-verify
+MSG
+exit 1
