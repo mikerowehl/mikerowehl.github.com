@@ -2,6 +2,7 @@
 layout: post
 title: Finding Massive AI Returns
 date: 2026-12-28 07:25 -0800
+categories: ["Startups & Leadership"]
 ---
 It's the end of the year, and everyone is being introspective about the year
 we're finishing and trying to make their plans for 2027. One of the big
